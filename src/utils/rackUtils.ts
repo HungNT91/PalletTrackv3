@@ -12,6 +12,7 @@ import { WarehouseLocation } from '../types';
 export const MASTER_LOCATION_CODES = [
   '80001001_Z1_R2_D1_C1_T1_H1', // Dán Tem
   '80001010_Z1_R1_D10_C1_T1_H1', // Kho Tạm
+  '80001010_Z1_R1_D10_C1_T1_H2', // Kho Tạm (DB)
   '80001010_Z2_R1_D1_C1_T1_H1', // Tiền soạn 1 - Kho 1
   '80001010_Z2_R1_D8_C2_T1_H1', // Tiền Soạn 1 - Kho 1 - T4
   '80001010_Z3_R1_D1_C1_T1_H1', // Tiền soạn 1 - Kho 2

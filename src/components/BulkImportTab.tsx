@@ -99,10 +99,36 @@ export const BulkImportTab: React.FC<BulkImportTabProps> = ({
 
         const headers = headerLine.split(delimiter).map(h => h.trim().toLowerCase().replace(/["']/g, ''));
 
-        // Tìm chỉ số các cột
-        const palletIdx = headers.findIndex(h => h.includes('pallet') || h.includes('ma'));
-        const destCodeIdx = headers.findIndex(h => h.includes('ma_vi_tri') || h.includes('mã vị trí') || h.includes('dest_code') || h.includes('code'));
-        const destNameIdx = headers.findIndex(h => h.includes('ten_vi_tri') || h.includes('tên vị trí') || h.includes('dich') || h.includes('đích') || h.includes('location'));
+        // Tìm chỉ số các cột (tránh trùng lặp giữa cột Mã vị trí đích và Tên vị trí đích)
+        let palletIdx = headers.findIndex(h => h.includes('pallet'));
+        if (palletIdx === -1) {
+          palletIdx = headers.findIndex(h => h.includes('ma') || h.includes('mã'));
+        }
+        const destCodeIdx = headers.findIndex(
+          (h, idx) =>
+            idx !== palletIdx &&
+            (h.includes('ma_vi_tri') ||
+              h.includes('mã vị trí') ||
+              h.includes('dest_code') ||
+              h.includes('code'))
+        );
+        let destNameIdx = headers.findIndex(
+          (h, idx) =>
+            idx !== palletIdx &&
+            idx !== destCodeIdx &&
+            (h.includes('ten_vi_tri') ||
+              h.includes('tên vị trí') ||
+              h.includes('tên') ||
+              h.includes('location'))
+        );
+        if (destNameIdx === -1) {
+          destNameIdx = headers.findIndex(
+            (h, idx) =>
+              idx !== palletIdx &&
+              idx !== destCodeIdx &&
+              (h.includes('dich') || h.includes('đích'))
+          );
+        }
         const driverIdx = headers.findIndex(h => h.includes('tai_xe') || h.includes('tài xế') || h.includes('driver') || h.includes('nguoi'));
         const notesIdx = headers.findIndex(h => h.includes('ghi_chu') || h.includes('ghi chú') || h.includes('note'));
 
@@ -115,10 +141,16 @@ export const BulkImportTab: React.FC<BulkImportTabProps> = ({
           const rawPallet = (palletIdx >= 0 && row[palletIdx]) ? row[palletIdx] : row[0] || '';
           const palletId = rawPallet.trim().toUpperCase();
 
-          const rawDestCode = (destCodeIdx >= 0 && row[destCodeIdx]) ? row[destCodeIdx] : (destNameIdx >= 0 ? '' : row[1] || 'TS-01');
-          const rawDestName = (destNameIdx >= 0 && row[destNameIdx]) ? row[destNameIdx] : (destCodeIdx >= 0 ? '' : row[1] || 'Khu trung chuyển TS-01');
+          let rawDestCode = (destCodeIdx >= 0 && row[destCodeIdx]) ? row[destCodeIdx] : (destNameIdx >= 0 ? '' : row[1] || 'TS-01');
+          let rawDestName = (destNameIdx >= 0 && row[destNameIdx]) ? row[destNameIdx] : (destCodeIdx >= 0 ? '' : row[1] || 'Khu trung chuyển TS-01');
           const driver = (driverIdx >= 0 && row[driverIdx]) ? row[driverIdx] : (row[3] || 'Trần Minh');
           const notes = (notesIdx >= 0 && row[notesIdx]) ? row[notesIdx] : (row[4] || '');
+
+          // Nếu file chỉ có 1 cột vị trí và giá trị là mã toạ độ (VD: 800010...)
+          if (!rawDestCode && rawDestName && /^800010\d+_/i.test(rawDestName)) {
+            rawDestCode = rawDestName;
+            rawDestName = '';
+          }
 
           // Kiểm tra xem vị trí đích có thuộc bảng warehouse_locations hay không (nếu không thuộc => đưa vào hộc rack)
           const isSlot = isRackSlotCode(rawDestCode, rawDestName, locations);
@@ -128,7 +160,7 @@ export const BulkImportTab: React.FC<BulkImportTabProps> = ({
           if (isSlot) {
             // Giữ nguyên toạ độ hộc rack chi tiết
             finalDestCode = rawDestCode;
-            // Tên vị trí: Tự động gán là "Hộc Rack" nếu file không ghi hoặc ghi lặp lại mã
+            // Giữ nguyên tên vị trí trong file nếu có; chỉ gán mặc định "Hộc Rack" nếu file để trống hoặc ghi lặp lại mã
             if (!rawDestName || rawDestName.toUpperCase() === rawDestCode.toUpperCase()) {
               finalDestName = 'Hộc Rack';
             }
@@ -136,9 +168,9 @@ export const BulkImportTab: React.FC<BulkImportTabProps> = ({
             // Khớp vị trí từ danh mục Supabase nếu là khu vực thông thường
             const matchedLoc = locations.find(
               l =>
-                l.code.toUpperCase() === rawDestCode.toUpperCase() ||
-                l.name.toLowerCase() === rawDestName.toLowerCase() ||
-                l.name.toLowerCase().includes(rawDestName.toLowerCase())
+                (rawDestCode && l.code.toUpperCase() === rawDestCode.toUpperCase()) ||
+                (rawDestName && l.name.toLowerCase() === rawDestName.toLowerCase()) ||
+                (rawDestName && l.name.toLowerCase().includes(rawDestName.toLowerCase()))
             );
 
             finalDestCode = rawDestCode || (matchedLoc ? matchedLoc.code : 'TS-01');

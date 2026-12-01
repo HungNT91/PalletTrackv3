@@ -597,7 +597,7 @@ export const wmsApi = {
     const createdList: TransferCard[] = [];
 
     for (const item of items) {
-      const isSlot = isRackSlotCode(item.destinationCode || item.destination, item.destination);
+      const isSlot = isRackSlotCode(item.destinationCode || item.destination, item.destination, locations);
       let destCode = item.destinationCode;
       let destName = item.destination;
 
